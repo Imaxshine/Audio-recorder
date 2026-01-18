@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+          crossorigin="anonymous">
+    <title>Recorder</title>
+    <style>
+        .contain{
+            height: 100vh;
+            background: radial-gradient(circle, #ccddcc 10px, transparent 10px);
+            background-size: 18px 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .content-box{
+           background-color: #fff1ff;
+            color: black;
+            font-family: Verdana, Geneva, Tahoma, sans-serif;
+            font-size: 19px;
+            box-shadow: 2px 4px 2px rgba(0 4.2 0.1);
+            /*width: 400px;*/
+            height: auto;
+            padding: 17px 25px;
+            width: fit-content;
+        }
+        .progress{
+            border-bottom: 3px solid #DDD;
+            color: #000;
+            text-align: center;
+            padding: 15px 15px;
+
+        }
+        .hide{
+            display: none;
+        }
+        #buttons{
+            font-size: 70px;
+            display: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid contain">
+        <div class="content-box rounded-3">
+            <div class="btn-group">
+                <button class="start btn btn-primary" id="start">Start</button>
+                <button class="stop btn btn-danger" id="stop">Stop</button>
+                <button class="refresh btn btn-warning" id="refresh">Refresh</button>
+            </div>
+
+            <div class="mt-3">
+                <p class="" id="progress"></p>
+                <p class="" id="time"></p>
+            </div>
+            <!--   AUDIO PLAYER         -->
+            <div>
+                <audio id="player" src=""></audio>
+                <p class="text-center"> <i id="buttons" class="bi bi-play-fill"></i> </p>
+            </div>
+
+<!--      Todo Download Audio      -->
+            <div>
+                <button id="download" class="hide btn btn-success"> Download </button>
+                <p id="count"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const cnt = document.getElementById('count')
+        const down = document.getElementById('download');
+        const buttons = document.getElementById('buttons');
+        const player = document.getElementById('player');
+        const start = document.getElementById('start')
+        const stop = document.getElementById('stop')
+        const refresh = document.getElementById('refresh');
+        const progressBar = document.getElementById('progress');
+        const time = document.getElementById('time');
+        //Time
+        let sec = 1
+        let min = 0;
+        let hr = 0;
+
+    // Naunda function ya timer
+    //     let setInterval;
+        function timerFormat(hr, min, sec) {
+
+           if(sec < 10) sec = "0" + sec;
+           if(min < 10) min = "0" + min;
+           if(hr < 10){hr = "0" + hr}
+
+           return `${hr}:${min}:${sec}`;
+
+        }
+
+        // When start button clicked
+        start.onclick = async function (){
+            let stream = await navigator.mediaDevices.getUserMedia({audio: true});
+            let mediaRec = new MediaRecorder(stream);
+            let buffer = [];
+
+            // Chukua data inayopatikana
+            mediaRec.ondataavailable = function (d){
+                buffer.push(d.data);
+            }
+            //Anza ku record
+            mediaRec.start();
+
+            start.classList.add('hide');
+
+            time.classList.add('progress');
+            progressBar.classList.add('progress')
+            let myIntervalTimer = setInterval(()=>{
+                sec++;
+                if(sec === 60){
+                    sec = 0
+                    min += 1
+                }
+                if(min === 60){
+                    min = 0;
+                    hr += 1;
+                }
+                progressBar.textContent = `Recording.....`;
+                time.textContent = `Duration: ${timerFormat(hr, min, sec)}`;
+
+            }, 1000);
+
+            stop.onclick = ()=>{
+                buttons.style.display = "block";
+                clearInterval(myIntervalTimer)
+                // player.controls = true;
+                progressBar.textContent = "Completed";
+                setTimeout(()=>{
+                    progressBar.textContent = "";
+                    progressBar.classList.add('hide');
+                }, 5000)
+                stop.setAttribute('disabled', 'disabled');
+
+                let currentAudio = stream.getAudioTracks()[0];
+                currentAudio.stop();
+
+                mediaRec.onstop = ()=>{
+                    let blob = new Blob(buffer, {type: "audio/wav"});
+                    let url = URL.createObjectURL(blob);
+                    player.src = `${url}`;
+                    down.classList.remove('hide');
+
+                    down.onclick = function (){
+                        let count = 10
+                        let downloadCount = setInterval(()=>{
+                            count--;
+                            cnt.textContent = `Your download will start after ${count} second's`;
+                            if(count <= 0){
+                                clearInterval(downloadCount)
+                                cnt.textContent = "";
+                                let a = document.createElement('a');
+                                a.href = `${url}`;
+                                let date = new Date()
+                                a.download = `my_audio_${date.getMilliseconds()}.wav`;
+                                document.body.appendChild(a);
+                                a.click()
+                            }
+                        }, 1000);
+                    }
+                }
+
+            }
+            buttons.addEventListener('click', function(){
+                if(buttons.classList.contains('bi-play-fill')){
+                    buttons.classList.remove('bi-play-fill');
+                    buttons.classList.add('bi-pause-fill');
+                    player.play()
+
+                }else{
+                    buttons.classList.remove('bi-pause-fill')
+                    buttons.classList.add('bi-play-fill')
+                    player.pause()
+                }
+            });
+
+        }
+
+        stop.onclick = ()=>{
+            alert('You must switch on your microphone before stopping!');
+        }
+        refresh.onclick = ()=>{
+            window.location.reload();
+        }
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+            crossorigin="anonymous"></script>
+</body>
+</html>
